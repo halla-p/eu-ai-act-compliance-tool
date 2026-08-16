@@ -3,33 +3,6 @@ from logic.rules import Role, SystemCharacteristics, ComplianceContext, run_pipe
 from utils.pdf import generate_pdf_report
 
 # --- CALLBACKS FOR MUTUALLY EXCLUSIVE "NONE OF THE ABOVE" ---
-def on_b_none_change():
-    if st.session_state.get("b_none"):
-        for i in range(1, 8):
-            st.session_state[f"b_{i}"] = False
-
-def on_b_item_change():
-    if any(st.session_state.get(f"b_{i}") for i in range(1, 8)):
-        st.session_state["b_none"] = False
-
-def on_a_none_change():
-    if st.session_state.get("a_none"):
-        for i in range(1, 13):
-            st.session_state[f"a_{i}"] = False
-
-def on_a_item_change():
-    if any(st.session_state.get(f"a_{i}") for i in range(1, 12)):
-        st.session_state["a_none"] = False
-
-def on_iii_none_change():
-    if st.session_state.get("iii_none"):
-        for i in range(1, 9):
-            st.session_state[f"iii_{i}"] = False
-
-def on_iii_item_change():
-    if any(st.session_state.get(f"iii_{i}") for i in range(1, 9)):
-        st.session_state["iii_none"] = False
-
 def on_prohibited_none_change():
     if st.session_state.get("prohibited_none"):
         for i in range(1, 9):
@@ -39,21 +12,25 @@ def on_prohibited_item_change():
     if any(st.session_state.get(f"prohibited_{i}") for i in range(1, 9)):
         st.session_state["prohibited_none"] = False
 
-st.set_page_config(page_title="EU AI Act Engine", layout="centered")
+st.set_page_config(page_title="EU AI Act Compliance Tool", layout="centered")
 st.title("🇪🇺⚖️ EU AI Act Compliance Tool")
 st.markdown(
     """
     **Determine your legal obligations, risk classification, and governance requirements under [Regulation (EU) 2024/1689](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02024R1689-20260727).**
 
-    This interactive diagnostic evaluates your AI software or model against EU AI Act statutory criteria, including
-    **Article 2** (Scope), **Article 5** (Prohibited Practices), **Article 6 & Annexes I/III** (High Risk),
-    **Article 25** (Role Handover), and **Articles 50–55** (Transparency & General Purpose AI).
+    This diagnostic evaluates AI architectures against EU statutory criteria:
+    * **Article 2 & 3** (Scope & Value-Chain Roles)
+    * **Article 5** (Prohibited AI Practices)
+    * **Article 6 & Annexes I/III** (High-Risk Classification & Art. 6(3) Derogations)
+    * **Article 25** (Value Chain Responsibilities & Role Transformation)
+    * **Article 27** (Fundamental Rights Impact Assessment)
+    * **Chapter IV & V (Arts. 50–56)** (Specific Transparency & GPAI Governance)
     """
 )
 st.caption("⏱️ **Estimated time:** 3–5 minutes | 📄 **Output:** Downloadable PDF Assessment Report")
 st.divider()
 
-# --- 1. ENTITY SELECTOR ---
+# --- ENTITY SELECTOR ---
 st.header("1. Entity Role")
 
 
@@ -73,7 +50,7 @@ with st.expander("❓ Unsure about your legal role under Article 3? Click for de
         """
     )
 
-# --- 2. HANDOVER (ART. 25) ---
+# --- HANDOVER (ART. 25) ---
 triggers_handover = False
 if not is_provider:
     st.info(f"💡 **Article 25 Check:** Since you selected **{role_str}**, indicate if your activities trigger a legal role transformation:")
@@ -82,119 +59,110 @@ if not is_provider:
         "makes a substantial modification to it, or modifies the intended purpose of an AI system in such a way that it becomes a high-risk AI system turns into a legal Provider."
     ))
 
-# Role Flag: Handover immediately treats the user as Provider across downstream UI
-effective_is_provider_ui = is_provider or triggers_handover
-
-# --- 3. CASCADING HIGH-RISK ASSESSMENT (ART. 6 & ANNEXES) ---
+# --- HIGH-RISK ASSESSMENT ---
 st.header("2. High-Risk Assessment")
 
-is_annex_i_b = False
+# --- ANNEX I SECTION B ---
+st.markdown("#### Annex I Section B: Regulated Transport & Mobility")
+st.caption("AI safety components in these sectors automatically trigger Article 6(1) High-Risk status:")
+
+b_1 = st.checkbox("Civil aviation security / safety (Reg 300/2008 & Reg 2018/1139)")
+b_2 = st.checkbox("Motor vehicles, trailers & systems (Reg 2018/858 / Reg 2019/2144)")
+b_3 = st.checkbox("Two/three-wheel vehicles & quadricycles (Reg 168/2013)")
+b_4 = st.checkbox("Agricultural and forestry vehicles (Reg 167/2013)")
+b_5 = st.checkbox("Marine equipment (Dir 2014/90/EU)")
+b_6 = st.checkbox("Interoperability of the rail system (Dir 2016/797)")
+
+is_annex_i_b = any([b_1, b_2, b_3, b_4, b_5, b_6])
+
+# --- ANNEX I SECTION A, conditional on Section B answer ---
 is_annex_i_a = False
 req_third_party = False
-is_annex_iii = False
-poses_sig_risk = True
-show_annex_iii = False
 
-st.markdown("#### Does your AI system fall within Annex I Section B high-risk categories?")
-st.caption("Select if your AI system falls within any of the following categories:")
-
-b_1 = st.checkbox("Civil aviation security (Reg 300/2008)", key="b_1", on_change=on_b_item_change)
-b_2 = st.checkbox("Two or three-wheel vehicles and quadricycles (Reg 168/2013)", key="b_2", on_change=on_b_item_change)
-b_3 = st.checkbox("Agricultural and forestry vehicles (Reg 167/2013)", key="b_3", on_change=on_b_item_change)
-b_4 = st.checkbox("Marine equipment (Dir 2014/90/EU)", key="b_4", on_change=on_b_item_change)
-b_5 = st.checkbox("Interoperability of the rail systems (Dir 2016/797)", key="b_5", on_change=on_b_item_change)
-b_6 = st.checkbox("Motor vehicles and their trailers (Reg 2018/858)", key="b_6", on_change=on_b_item_change)
-b_7 = st.checkbox("Civil aviation safety (Reg 2018/1139)", key="b_7", on_change=on_b_item_change)
-b_none = st.checkbox("None of the above", key="b_none", on_change=on_b_none_change)
-
-has_b_items = any([b_1, b_2, b_3, b_4, b_5, b_6, b_7])
-
-if has_b_items and not b_none:
-    is_annex_i_b = True
-
-elif b_none:
+if not is_annex_i_b:
     st.divider()
-    st.markdown("#### Does your AI system fall within Annex I Section A high-risk categories?")
-    st.caption("Select if your AI system falls within any of the following categories:")
+    st.markdown("#### Annex I Section A: Product Safety Directives")
+    st.caption("Select if the AI is a safety component in any of the following regulated products:")
 
-    a_1 = st.checkbox("Toys (Dir 2009/48/EC)", key="a_1", on_change=on_a_item_change)
-    a_2 = st.checkbox("Machinery (Dir 2006/42/EC)", key="a_2", on_change=on_a_item_change)
-    a_3 = st.checkbox("Lifts (Dir 2014/33/EU)", key="a_3", on_change=on_a_item_change)
-    a_4 = st.checkbox("Equipment for explosive atmospheres / ATEX (Dir 2014/34/EU)", key="a_4", on_change=on_a_item_change)
-    a_5 = st.checkbox("Radio equipment (Dir 2014/53/EU)", key="a_5", on_change=on_a_item_change)
-    a_6 = st.checkbox("Pressure equipment (Dir 2014/68/EU)", key="a_6", on_change=on_a_item_change)
-    a_7 = st.checkbox("Recreational and personal watercraft (Dir 2013/53/EU)", key="a_7", on_change=on_a_item_change)
-    a_8 = st.checkbox("Cableway installations (Reg 2016/424)", key="a_8", on_change=on_a_item_change)
-    a_9 = st.checkbox("Personal protective equipment (Reg 2016/425)", key="a_9", on_change=on_a_item_change)
-    a_10 = st.checkbox("Appliances burning gaseous fuels (Reg 2016/426)", key="a_10", on_change=on_a_item_change)
-    a_11 = st.checkbox("Medical devices (Reg 2017/745)", key="a_11", on_change=on_a_item_change)
-    a_12 = st.checkbox("In vitro diagnostic medical devices (Reg 2017/746)", key="a_12", on_change=on_a_item_change)
-    a_none = st.checkbox("None of the above", key="a_none", on_change=on_a_none_change)
+    col1, col2 = st.columns(2)
 
-    has_a_items = any([a_1, a_2, a_3, a_4, a_5, a_6, a_7, a_8, a_9, a_10, a_11, a_12])
+    with col1:
+        a_1 = st.checkbox("Machinery (Dir 2006/42/EC)")
+        a_2 = st.checkbox("Toys (Dir 2009/48/EC)")
+        a_3 = st.checkbox("Recreational & personal watercraft (Dir 2013/53/EU)")
+        a_4 = st.checkbox("Lifts & safety components (Dir 2014/33/EU)")
+        a_5 = st.checkbox("Explosive atmospheres / ATEX (Dir 2014/34/EU)")
+        a_6 = st.checkbox("Radio equipment (Dir 2014/53/EU)")
 
-    if has_a_items and not a_none:
-        is_annex_i_a = True
+    with col2:
+        a_7 = st.checkbox("Pressure equipment (Dir 2014/68/EU)")
+        a_8 = st.checkbox("Cableway installations (Reg 2016/424)")
+        a_9 = st.checkbox("Personal protective equipment / PPE (Reg 2016/425)")
+        a_10 = st.checkbox("Appliances burning gaseous fuels (Reg 2016/426)")
+        a_11 = st.checkbox("Medical devices (Reg 2017/745 / MDR)")
+        a_12 = st.checkbox("In vitro diagnostic devices (Reg 2017/746 / IVDR)")
+
+    is_annex_i_a = any([
+        a_1, a_2, a_3, a_4, a_5, a_6,
+        a_7, a_8, a_9, a_10, a_11, a_12
+    ])
+
+    if is_annex_i_a:
         req_third_party = st.radio(
-            "Is the product required to undergo a third-party conformity assessment under existing EU product safety laws?",
+            "Is the product required to undergo a 3rd-party conformity assessment under that sectoral law?",
             ["Yes", "No"],
-            index=1,help="Answer YES if an existing EU law listed in Annex I, Section A requires your product to undergo third-party conformity assessment."
+            index=1,
+            help="E.g., Class IIa/IIb/III medical devices or Annex IV machinery require a Notified Body; self-certified Class I devices do not."
         ) == "Yes"
 
-        if not req_third_party:
-            show_annex_iii = True
+# --- ANNEX III: Standalone Critical Use Cases (Always Visible) ---
+st.divider()
+st.markdown("#### Annex III: Standalone High-Risk Use Cases")
+st.caption("Evaluated independently under Article 6(2):")
 
-    elif a_none:
-        show_annex_iii = True
+iii_1 = st.checkbox("Biometrics (Remote identification, categorization, emotion recognition)")
+iii_2 = st.checkbox("Critical infrastructure (Safety components in digital, energy, water, transport)")
+iii_3 = st.checkbox("Education and vocational training (Admissions, scoring, monitoring)")
+iii_4 = st.checkbox("Employment, worker management & self-employment (Recruitment, task allocation, evaluation)")
+iii_5 = st.checkbox("Access to essential private & public services (Credit scoring, insurance risk pricing, triage)")
+iii_6 = st.checkbox("Law enforcement (Polygraphs, evidence assessment, profiling)")
+iii_7 = st.checkbox("Migration, asylum, and border control (Application examination, risk assessment)")
+iii_8 = st.checkbox("Administration of justice and democratic processes")
 
-if show_annex_iii:
-    st.divider()
-    st.markdown("#### Does your AI system fall within any of the following high-risk categories?")
+is_annex_iii = any([iii_1, iii_2, iii_3, iii_4, iii_5, iii_6, iii_7, iii_8])
 
-    iii_1 = st.checkbox("Biometrics (Remote identification, categorization, emotion recognition)", key="iii_1", on_change=on_iii_item_change)
-    iii_2 = st.checkbox("Critical infrastructure (Safety components in digital, road, water, gas, heating, electricity)", key="iii_2", on_change=on_iii_item_change)
-    iii_3 = st.checkbox("Education and vocational training (Admission, evaluation, test monitoring)", key="iii_3", on_change=on_iii_item_change)
-    iii_4 = st.checkbox("Employment, worker management, and self-employment (Recruitment, task allocation, evaluation)", key="iii_4", on_change=on_iii_item_change)
-    iii_5 = st.checkbox("Access to essential private and public services (Credit scoring, emergency triage, insurance risk)", key="iii_5", on_change=on_iii_item_change)
-    iii_6 = st.checkbox("Law enforcement (Polygraphs, risk assessment, evidence assessment, profiling)", key="iii_6", on_change=on_iii_item_change)
-    iii_7 = st.checkbox("Migration, asylum, and border control (Polygraphs, risk assessment, application examination)", key="iii_7", on_change=on_iii_item_change)
-    iii_8 = st.checkbox("Administration of justice and democratic processes (Assisting judicial research/decisions, election influence)", key="iii_8", on_change=on_iii_item_change)
-    iii_none = st.checkbox("None of the above", key="iii_none", on_change=on_iii_none_change)
+poses_sig_risk = True
+is_profiling = False
+if is_annex_iii:
+    poses_sig_risk = st.radio(
+        "Does the system pose a significant risk of harm to health, safety, or fundamental rights?",
+        ["Yes", "No"],
+        index=0,
+        help="Article 6(3): Narrow procedural tasks or outputs improving human activity may derogate from High-Risk status."
+    ) == "Yes"
 
-    has_iii_items = any([iii_1, iii_2, iii_3, iii_4, iii_5, iii_6, iii_7, iii_8])
+    is_profiling = st.checkbox(
+        "Does the AI system perform profiling of natural persons (Art. 4(4) GDPR)?",
+        help="Article 6(3) last subpara: Profiling systems are ALWAYS High-Risk."
+    )
 
-    if has_iii_items and not iii_none:
-        is_annex_iii = True
-        poses_sig_risk = st.radio(
-            "Does your AI system pose a significant risk of harm to health, safety, or fundamental rights of natural persons?",
-            ["Yes", "No"],
-            index=0,
-            help=(
-            "Article 6(3): An Annex III system is NOT high-risk if it performs narrow procedural tasks, "
-            "improves human activity outputs, detects decision patterns without replacing human assessment, "
-            "or performs preparatory tasks."
-        )
-        ) == "Yes"
+# Calculating High-Risk status
+temp_hr = is_annex_i_b or (is_annex_i_a and req_third_party) or (is_annex_iii and (poses_sig_risk or is_profiling))
 
-# =========================================================================
-# CALCULATING HIGH RISK STATUS
-# =========================================================================
-
-temp_hr = is_annex_i_b or (is_annex_i_a and req_third_party) or (is_annex_iii and poses_sig_risk)
-
-# =========================================================================
-# ARTICLE 25 ROLE MUTATION NOTIFICATION BANNER
-# =========================================================================
+# --- HANDOVER NOTIFICATION BANNER ---
 if not is_provider and triggers_handover and temp_hr:
     st.divider()
     st.warning(
         f"⚠️ **ARTICLE 25(1) ROLE TRANSFORMATION DETECTED**\n\n"
-        f"Because you indicated rebranding, substantial modification, or intended purpose shift, "
-        f"your legal role transforms from **{role_str}** ➔ **PROVIDER**.\n\n"
+        f"Because you indicated rebranding, substantial modification, or intended purpose shift of a high-risk system, "
+        f"your legal role transforms from **{role_str}** to **PROVIDER**.\n\n"
         f"Further assessment sections will reflect your new role."
     )
 
-# --- 4. TERRITORIAL SCOPE (ART. 2(1)) ---
+# Role Flag: Handover immediately treats the user as Provider across downstream UI
+effective_is_provider_ui = is_provider or (triggers_handover and temp_hr)
+
+# --- TERRITORIAL SCOPE ---
 st.divider()
 st.header("3. Territorial Scope")
 st.markdown("#### Does your AI system meet any of the following criteria?")
@@ -245,30 +213,30 @@ elif role_str == Role.DISTRIBUTOR.value:
     geo_scope_option = st.radio(
         "Select your territorial nexus to the EU:",
         [
-            "My AI system's output is used in the EU",
+            "I make an AI system available on the EU market",
             "None of the above"
         ]
     )
     if geo_scope_option == "None of the above":
         is_geo_out_of_scope = True
 
-# Flow Control Logic
-annex_1_triggered = is_annex_i_b or is_annex_i_a
-show_downstream_capabilities = True
-annex_1_a_exception_flag = False
+# Set the high-risk exception flag immediately when Annex I Section A lacks a 3rd-party assessment
+annex_1_a_exception_flag = is_annex_i_a and not req_third_party
+
+# Hide downstream sections if the system has no territorial nexus to the EU
+show_downstream_capabilities = not is_geo_out_of_scope
 
 if is_geo_out_of_scope:
     st.error("⛔ **OUT OF SCOPE:** Based on your response, this entity/system has no territorial nexus to the EU under Article 2(1), and is out of scope of the regulation.")
-    show_downstream_capabilities = False
-elif provider_placing_system:
-    show_downstream_capabilities = True
-elif annex_1_triggered and not req_third_party:
-    st.info("ℹ️ **High-Risk Exception Triggered:** Annex I item detected without 3rd-party conformity requirement. High-risk exception obligation attached; evaluation ends here.")
-    annex_1_a_exception_flag = True
-    show_downstream_capabilities = False
 
-# --- 5. SYSTEM FEATURES & EXCLUSIONS (OPTIONAL/CONDITIONAL) ---
-# Default downstream variables to avoid NameError when early exit triggers
+if annex_1_a_exception_flag:
+    st.info(
+        "ℹ️ **Article 6(1) High-Risk Exception:** An Annex I product was identified without a 3rd-party "
+        "conformity requirement. This system is exempt from High-Risk (Chapter III) classification, "
+        "but remains subject to general requirements (e.g., Article 5 prohibitions, Article 50 transparency)."
+    )
+
+# --- SYSTEM FEATURES AND EXCLUSIONS ---
 is_gpai_high_impact = False
 is_mil = False
 is_pub_auth = False
@@ -287,21 +255,25 @@ if show_downstream_capabilities:
     st.divider()
     st.header("4. System Capabilities & Features")
 
-    st.markdown("#### Does your AI system meet General Purpose AI (GPAI) criteria?")
-    gpai_option = st.radio(
-    "Select General Purpose AI systemic risk criteria (if applicable):",
-    [
-        "It has high impact capabilities (evaluated on the basis of appropriate technical tools and methodologies)",
-        "The Commission has decided that it has high capabilities or impact based on the criteria set out in Annex XIII",
-        "None of the above"
-    ],
-    help=(
-        "Article 51(2): A GPAI model shall be presumed to have high impact capabilities if its cumulative "
-        "training computation exceeds 10^25 FLOPs (floating point operations)."
-    )
-)
-
-    is_gpai_high_impact = (gpai_option != "None of the above")
+# Only show GPAI classification to Providers (or Article 25 transformed Providers)
+    if effective_is_provider_ui:
+        st.markdown("#### General Purpose AI (GPAI) Model Classification")
+        gpai_option = st.radio(
+            "Does your organization provide/place on the market a General Purpose AI (GPAI) model meeting systemic risk criteria?",
+            [
+                "None of the above",
+                "It has high-impact capabilities (e.g., cumulative training compute > 10^25 FLOPs under Art. 51(2))",
+                "The Commission has designated it as presenting systemic risk (Annex XIII criteria / Art. 51(1)(b))",
+            ],
+            index=0,
+            help=(
+                "Articles 51 & 52: Applies to Providers placing GPAI models on the Union market. "
+                "Models exceeding 10^25 FLOPs or designated by the Commission carry systemic risk obligations (Arts. 54–55)."
+            )
+        )
+        is_gpai_high_impact = (gpai_option != "None of the above")
+    else:
+        is_gpai_high_impact = False
 
 # --- EXCLUSIONS ---
 
@@ -317,32 +289,32 @@ if show_downstream_capabilities:
     st.markdown("#### Does your AI system perform any of these functions?")
 
     prohibited_1 = st.checkbox(
-        "Subliminal techniques, manipulation, and deception",
+        "Deploying subliminal, manipulative, or deceptive techniques to distort behaviour and impair informed decision-making causing significant harm",
         key="prohibited_1",
         on_change=on_prohibited_item_change
     )
     prohibited_2 = st.checkbox(
-        "Exploiting vulnerabilities (e.g., age, disability, socio-economic situation)",
+        "Exploiting vulnerabilities associated with age, disability, or specific socio-economic situations to distort behaviour causing significant harm",
         key="prohibited_2",
         on_change=on_prohibited_item_change
     )
     prohibited_3 = st.checkbox(
-        "Biometric categorisation to deduce sensitive/protected traits",
+        "Biometric categorisation evaluating or inferring sensitive/protected attributes (e.g., race, political opinions, trade union membership, religious beliefs, sexual orientation)",
         key="prohibited_3",
         on_change=on_prohibited_item_change
     )
     prohibited_4 = st.checkbox(
-        "Social scoring leading to detrimental or unfavourable treatment",
+        "Social scoring evaluating trustworthiness leading to detrimental or disproportionate treatment",
         key="prohibited_4",
         on_change=on_prohibited_item_change
     )
     prohibited_5 = st.checkbox(
-        "Predictive policing based solely on profiling or personality traits",
+        "Predictive policing assessing risk of committing criminal offenses based solely on profiling or personality traits",
         key="prohibited_5",
         on_change=on_prohibited_item_change
     )
     prohibited_6 = st.checkbox(
-        "Expanding facial recognition databases via untargeted CCTV or web scraping",
+        "Untargeted scraping of facial images from the internet or CCTV footage to expand facial recognition databases",
         key="prohibited_6",
         on_change=on_prohibited_item_change
     )
@@ -352,7 +324,7 @@ if show_downstream_capabilities:
         on_change=on_prohibited_item_change
     )
     prohibited_8 = st.checkbox(
-        "Real-time remote biometric identification in publicly accessible spaces for law enforcement",
+        "'Real-time' remote biometric identification in publicly accessible spaces for law enforcement (outside narrow Article 5(2) exceptions)",
         key="prohibited_8",
         on_change=on_prohibited_item_change
     )
@@ -385,10 +357,21 @@ if show_downstream_capabilities:
         st.info("ℹ️ As an Importer / Distributor without handover activities, direct Article 50 transparency duties do not apply to you.")
 
 
-# FRIA applies to anyone whose INITIAL role was Deployer and system is High-Risk
-if temp_hr and role_str == Role.DEPLOYER.value and not triggers_handover:
+# FRIA and Credit edge case
+is_public_body = False
+is_credit_or_insurance_pricing = False
+
+if temp_hr and is_annex_iii and role_str == Role.DEPLOYER.value and not triggers_handover:
+    st.divider()
     st.subheader("Fundamental Rights Impact Assessment (Art. 27)")
-    is_public_body = st.checkbox("Are you a body governed by public law or a private entity providing public services?")
+    is_public_body = st.checkbox(
+        "Are you a body governed by public law or a private entity providing public services?",
+        help="Article 27(1)(a): Applies to public entities and private entities delivering public services."
+    )
+    is_credit_or_insurance_pricing = st.checkbox(
+        "Is the system used for creditworthiness evaluation / credit scoring (Annex III 5(b)) or life/health insurance risk assessment and pricing (Annex III 5(c))?",
+        help="Article 27(1)(b)–(c): Private operators deploying AI for credit scoring or life/health insurance risk assessment are strictly required to conduct a FRIA."
+    )
 
 # --- SUBMIT & RUN PIPELINE ---
 
@@ -404,6 +387,7 @@ if st.button("Run Compliance Engine", type="primary"):
         requires_third_party_conformity=req_third_party,
         is_annex_iii=is_annex_iii,
         poses_significant_risk=poses_sig_risk,
+        is_profiling=is_profiling,
         is_geo_out_of_scope=is_geo_out_of_scope,
         provider_placing_system=provider_placing_system,
         annex_1_a_exception=annex_1_a_exception_flag,
@@ -419,43 +403,45 @@ if st.button("Run Compliance Engine", type="primary"):
         deployer_deepfakes=dep_deepfake,
         deployer_public_interest_text=dep_pub_txt,
         deployer_emotion_biometric=dep_biometric,
-        is_public_body_or_service=is_public_body
+        is_public_body_or_service=is_public_body,
+        is_credit_or_insurance_pricing=is_credit_or_insurance_pricing
     )
 
     ctx = ComplianceContext(role=Role(role_str), system=sys_chars)
     # Save the evaluated pipeline output in session state so it survives reruns
     st.session_state.ctx = run_pipeline(ctx)
 
-# --- DISPLAY RESULTS (Persists across widget interactions) ---
+# --- DISPLAY RESULTS ---
 def get_severity_rank(ob) -> int:
-    """Returns numerical severity rank for sorting obligations (1 = Most Severe)."""
     art = ob.article
 
-    # 1. Prohibited Practice (Article 5)
-    if art == "Article 5" or (art.startswith("Article 5") and not any(x in art for x in ["50", "51", "53"])):
+    # 1. Prohibited Practice (Article 5 only, exclude Art 50/51/53/55)
+    if art == "Article 5" or art.startswith("Article 5("):
         return 1
-    # 2. High-Risk / Handover / Exception (Article 6, Article 25, Art 6(1))
-    if ("Article 6" in art and "6(3)" not in art) or "Article 25" in art:
+    # 2. High-Risk / Handover (Article 6 High Risk, Article 25)
+    if (art == "Article 6" or art.startswith("Article 6(")) and "6(3)" not in art and "6(1)" not in art:
+        return 2
+    if "Article 25" in art:
         return 2
     # 3. FRIA (Article 27)
     if "Article 27" in art:
         return 3
-    # 4. General Purpose AI (Article 51, Article 53)
-    if "Article 51" in art or "Article 53" in art:
+    # 4. General Purpose AI (Articles 51, 53, 55)
+    if any(a in art for a in ["Article 51", "Article 52", "Article 53", "Article 54", "Article 55"]):
         return 4
     # 5. Specific Transparency (Article 50)
     if "Article 50" in art:
         return 5
-    # 6. NCA Notification (Article 6(3))
-    if "Article 6(3)" in art:
+    # 6. Informational Derogations & Notices (Art 6(1), Art 6(3))
+    if "Article 6(3)" in art or "Article 6(1)" in art:
         return 6
-    # 7. AI Literacy Baseline (Article 4)
+    # 7. AI Literacy (Article 4)
     if "Article 4" in art:
         return 7
     return 99
 
 def get_obligation_badge(ob) -> str:
-    """Returns distinct icon badge based on severity rank."""
+    # Returns emoji badge based on severity rank.
     rank = get_severity_rank(ob)
     badge_map = {
         1: "🚨",  # Prohibited / Critical
@@ -474,9 +460,8 @@ if st.session_state.ctx is not None:
     st.divider()
     st.header("📊 Compliance Assessment Results")
 
-    # =========================================================================
-    # 1. SCOPE & ROLE STATUS BANNER
-    # =========================================================================
+# --- SCOPE AND ROLE STATUS BANNER ---
+
     if not ctx.is_in_scope:
         st.error(f"### ⛔ OUT OF SCOPE\n\n**Reason:** {ctx.scope_reason}")
     else:
@@ -493,9 +478,7 @@ if st.session_state.ctx is not None:
 
         st.markdown("<br>", unsafe_allow_html=True)
 
-        # =========================================================================
-        # 2. RISK TIER CLASSIFICATION CARDS
-        # =========================================================================
+# --- RISK TIER CARDS ---
         st.subheader("Assessed Risk Classification(s)")
 
         # --- A. UNACCEPTABLE RISK (Exclusive Override) ---
@@ -511,16 +494,17 @@ if st.session_state.ctx is not None:
             # --- B. HIGH RISK (Annex I & III Systems) ---
             if "HIGH_RISK" in ctx.risk_tiers:
                 st.warning(
-                    "### ⚠️ HIGH RISK — Statutory Requirements Apply\n\n"
-                    "This system is classified as **High Risk**. Before placing on the market or putting into service, "
-                    "you must implement compliance framework according to Section 2 of the Regulation:\n\n"
+                    "### ⚠️ HIGH RISK — Chapter III Compliance Framework Triggered\n\n"
+                    "Before placing this system on the EU market or putting it into service, "
+                    "you must satisfy the mandatory Chapter III requirements:\n\n"
                     "* **Risk Management System** (Article 9)\n"
-                    "* **Data & Data Governance** (Article 10)\n"
-                    "* **Technical Documentation** (Article 11)\n"
+                    "* **Data Governance & Management** (Article 10)\n"
+                    "* **Technical Documentation** (Article 11 & Annex IV)\n"
                     "* **Automatic Record-Keeping / Logging** (Article 12)\n"
-                    "* **Transparency and Provision of Information to Developers** (Article 14)\n"
+                    "* **Transparency & Provision of Instructions for Use to Deployers** (Article 13)\n"
                     "* **Human Oversight Architecture** (Article 14)\n"
-                    "* **Accuracy, Robustness & Cybersecurity** (Article 15)"
+                    "* **Accuracy, Robustness & Cybersecurity** (Article 15)\n"
+                    "* **Quality Management System & Conformity Assessment** (Articles 17 & 43)"
                 )
             # --- C. SYSTEMIC RISK (GPAI Models) ---
             if "SYSTEMIC_RISK" in ctx.risk_tiers:
@@ -551,12 +535,7 @@ if st.session_state.ctx is not None:
 
         st.markdown("<br>", unsafe_allow_html=True)
 
-        # =========================================================================
-        # 3. MANDATORY OBLIGATIONS (Expandable Accordions)
-        # =========================================================================
-        # =========================================================================
-        # 3. MANDATORY OBLIGATIONS (Sorted by Severity)
-        # =========================================================================
+# --- MANDATORY OBLIGATIONS ---
         st.subheader("📋 Applicable Mandatory Obligations")
 
         if ctx.obligations:
@@ -570,9 +549,7 @@ if st.session_state.ctx is not None:
         else:
             st.write("No mandatory obligations generated.")
 
-        # =========================================================================
-        # 4. EXPORT / REPORT DOWNLOAD
-        # =========================================================================
+# --- PDF DOWNLOAD ---
         st.divider()
         pdf_data = generate_pdf_report(ctx)
         st.download_button(
@@ -583,12 +560,13 @@ if st.session_state.ctx is not None:
             use_container_width=True
         )
 
-        # --- FOOTER & DISCLAIMER ---
+# --- FOOTER & DISCLAIMER ---
 st.divider()
 st.caption(
     """
     ⚠️ **Legal Disclaimer:** This tool provides automated screening based on the text of Regulation (EU) 2024/1689 (EU AI Act).
     It is provided for informational and preliminary assessment purposes only and does not constitute formal legal counsel.
-    Organizations should consult qualified legal professionals regarding specific regulatory compliance strategies.
+    Organizations should consult qualified legal professionals regarding specific regulatory compliance strategies.\n\n
+    Not affiliated with EU institutions.
     """
 )

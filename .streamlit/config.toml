@@ -1,0 +1,8 @@
+[theme.dark]
+primaryColor = "#004494"
+[theme.light]
+primaryColor = "#004494"
+
+[server]
+runOnSave = true
+fileWatcherType = "watchdog"
